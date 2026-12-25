@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Kuolang · Голубь Studio</title>
+<meta name="theme-color" content="#101118">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg style="display:none" xmlns="http://www.w3.org/2000/svg">
+<symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></symbol>
+<symbol id="folder" viewBox="0 0 24 24"><path d="M2 18V6q0-2 2-2h5l3 3h7q2 0 2 2v2M2 18l2-7h18l-2 8H4q-2 0-2-1Z"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="stack" viewBox="0 0 24 24"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></symbol>
+<symbol id="code" viewBox="0 0 24 24"><path d="m7 6-6 6 6 6M17 6l6 6-6 6M14 3l-4 18"/></symbol>
+<symbol id="term" viewBox="0 0 24 24"><path d="m3 5 7 7-7 7M12 19h9"/></symbol>
+<symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></symbol>
+<symbol id="wide" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+<symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 5V3H3v13h2"/></symbol>
+</svg>
+<header>
+ <div class="brand"><svg id="logo" viewBox="0 0 26 28" aria-hidden="true"></svg><strong>Kuolang</strong><small>v0.1</small></div>
+ <nav>
+ <div class="wrap"><button id="file" aria-label="Файл" aria-expanded="false"><svg><use href="#folder"/></svg><span>Файл</span><svg class="sm"><use href="#down"/></svg></button>
+ <div class="menu" id="files" hidden>
+ <button id="fresh">Новая программа</button>
+ <button id="open">Открыть .golub</button>
+ <button id="save">Скачать .golub</button>
+ <button id="copyCode">Копировать код</button>
+ <button id="engine">Скачать интерпретатор</button>
+ </div></div>
+ <button id="help" aria-label="Справочник"><svg><use href="#book"/></svg><span>Справочник</span></button>
+ <button id="run" title="Ctrl + Enter"><i></i><span>Запустить</span></button>
+ </nav>
+</header>
+<main>
+<section class="editor panel">
+ <div class="bar">
+ <div class="tab"><svg><use href="#code"/></svg><span id="filename">main.golub</span></div>
+ <div class="wrap"><button id="examples" aria-expanded="false"><svg><use href="#stack"/></svg>Примеры<svg class="sm"><use href="#down"/></svg></button>
+ <div class="menu" id="samples" hidden></div></div>
+ </div>
+ <div class="pad">
+ <div class="gutter"><pre id="numbers"></pre></div>
+ <div class="mirror" aria-hidden="true"><pre id="paint"></pre></div>
+ <textarea id="source" aria-label="Редактор кода Kuolang" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" wrap="off" maxlength="60000"></textarea>
+ </div>
+ <div id="keys"></div>
+ <footer><span id="saved"></span><span id="cursor">Стр 1, Стлб 1</span><span>UTF-8</span></footer>
+</section>
+<div class="right">
+ <section class="scene panel"><canvas aria-label="Пиксельный голубь на крыше города"></canvas>
+ <button id="expand" aria-label="Развернуть сцену" title="Развернуть сцену"><svg><use href="#wide"/></svg></button></section>
+ <section class="panel console">
+ <div class="bar"><b><svg><use href="#term"/></svg>Консоль</b>
+ <button id="clear" title="Очистить консоль" aria-label="Очистить консоль"><svg><use href="#trash"/></svg></button></div>
+ <div id="out" role="log" tabindex="0"></div>
+ <footer><span id="status"></span><span id="timing"></span></footer>
+ </section>
+</div>
+</main>
+<dialog id="guide"><div class="bar"><b><svg><use href="#book"/></svg>Справочник Kuolang</b><button aria-label="Закрыть" data-close><svg><use href="#close"/></svg></button></div><article id="manual"></article></dialog>
+<dialog id="confirm"><h2>Заменить программу?</h2><p>Текущий код останется в предыдущей копии. Чтобы сохранить его отдельно, скачай файл.</p><div><button data-close>Отмена</button><button id="replace">Заменить</button></div></dialog>
+<input id="pick" type="file" accept=".golub,.txt,text/plain" hidden>
+<div role="status" id="toast" hidden></div>
+<script src="kuolang.js"></script>
+<script src="scene.js"></script>
+<script src="studio.js"></script>
+</body>
+</html>
