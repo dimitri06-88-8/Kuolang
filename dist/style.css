@@ -112,3 +112,48 @@ article pre button{position:absolute;right:4px;top:3px;color:#b5aecf}
  main.executed .scene:not(.big) #expand{top:4px;right:4px}
  #files{max-width:92vw}
 }
+.menu{max-height:65dvh;overflow:auto}
+#files{right:auto;left:0}
+#tabs{display:flex;gap:5px;overflow:auto;flex:none;padding:5px 10px;background:#161721}
+#tabs button{font:13px var(--font);white-space:nowrap;min-height:31px}
+.selected{background:#393347;color:#d3c8ff}
+#quest{display:flex;align-items:center;padding:12px 16px;background:#28253e;color:#d7d2ef;font-size:14px;gap:5px}
+#quest>div{flex:1}
+#quest strong,#quest span{display:block}
+#quest strong{color:#c4afff;margin-bottom:3px}
+#feedback{color:var(--mint)}
+#arrows{position:absolute;bottom:7px;left:50%;transform:translateX(-50%);display:flex;gap:4px}
+#arrows button{padding:0;min-height:35px;width:39px;background:#191929d9;font-size:21px;color:white}
+#inputToggle{margin-left:auto}
+#inputPanel{padding:7px 14px;background:#1f202d;font-size:13px;color:#bebdd1}
+#stdin,#modName{background:#11121b;border:1px solid #424358;border-radius:7px;padding:6px 9px;font:15px var(--font);color:white;width:100%}
+#stdin{display:block;position:static;-webkit-text-fill-color:white;height:52px;margin-top:4px;white-space:pre}
+#stdin::selection{background:#7760ba}
+#choices button{width:100%;justify-content:flex-start;background:#272935;margin-top:7px;text-align:left}
+#choices button:hover{background:#35344e}
+#newModule{padding:20px}
+#newModule form div{display:flex;justify-content:flex-end}
+#manual pre{padding-right:50px}
+#learn{color:#d2c7ff}
+@media(max-width:760px){
+ #files{right:-120px;left:auto}
+ #arrows{gap:2px}
+ #arrows button{width:clamp(24px,8vw,34px);font-size:17px;min-height:33px}
+ .scene.big #arrows button{width:55px;min-height:45px}
+ .editor:has(#quest:not([hidden])){height:max(450px,64svh)}
+ main.executed .right:has(#inputPanel:not([hidden])) .console,main.executed .right:has(#inputPanel:not([hidden])) .scene:not(.big){height:248px}
+ main.executed #inputToggle{font-size:13px;padding:2px}
+ main.executed .console .bar{padding:0 5px}
+ main.executed .console b{gap:3px;font-size:13px}
+ main.executed .console b svg{display:none}
+ #quest{padding:8px;font-size:13px}
+ nav button{padding:6px 7px}
+}
+@media(max-width:380px){nav button{padding:5px}.brand{font-size:17px}#logo{width:25px}#files{right:-148px}}
+@media(max-width:760px){
+ #files{right:-128px}
+ .menu{max-height:min(56dvh,440px)}
+ #keys{scrollbar-width:thin}
+ .editor:has(#tabs:not([hidden])){min-height:396px}
+}
+@media(max-width:365px){#files{right:-132px}#run{padding:0 6px}nav button{padding:4px}}

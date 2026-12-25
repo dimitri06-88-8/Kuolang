@@ -1,0 +1,18 @@
+{
+  "name":"kuolang",
+  "displayName":"Kuolang · Голубь",
+  "publisher":"kuolang",
+  "description":"Подсветка синтаксиса, сниппеты и запуск Kuolang в панели вывода.",
+  "version":"1.0.0",
+  "engines":{"vscode":"^1.85.0"},
+  "categories":["Programming Languages"],
+  "main":"./extension.cjs",
+  "capabilities":{"untrustedWorkspaces":{"supported":false}},
+  "contributes":{
+    "languages":[{"id":"kuolang","aliases":["Kuolang"],"extensions":[".golub"],"configuration":"./language.json"}],
+    "grammars":[{"language":"kuolang","scopeName":"source.kuolang","path":"./syntaxes/kuolang.tmLanguage.json"}],
+    "snippets":[{"language":"kuolang","path":"./snippets/kuolang.json"}],
+    "commands":[{"command":"kuolang.run","title":"Kuolang: Запустить программу","icon":"$(play)"}],
+    "menus":{"editor/title":[{"when":"resourceLangId == kuolang","command":"kuolang.run","group":"navigation"}]}
+  }
+}

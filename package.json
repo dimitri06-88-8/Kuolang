@@ -1,0 +1,10 @@
+{
+  "name": "kuolang",
+  "version": "1.0.0",
+  "description": "Kuolang · Голубь Studio, КЛЮВ и KORM",
+  "private": true,
+  "main": "./dist/kuolang.js",
+  "bin": { "kuolang": "./bin/kuolang.cjs", "kluv": "./bin/kluv.cjs", "korm": "./bin/korm.cjs" },
+  "engines": { "node": ">=20" },
+  "scripts": { "test": "node test.cjs && node test-v1.cjs", "vsix": "python3 tools/vsix.py" }
+}

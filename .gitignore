@@ -1,0 +1,6 @@
+node_modules/
+*.klub
+*.gnezdo
+korm/
+*.log
+.DS_Store

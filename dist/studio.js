@@ -11,11 +11,14 @@ const examples=[
  ['Функция и рекурсия','factorial','курлык факториал(n) {\n    если (n <= 1) {\n        верни 1\n    }\n    верни n * факториал(n - 1)\n}\n\nкурлык main() {\n    куоленг(факториал(6))\n}']
 ]
 const blank='курлык main() {\n    \n}'
-let file='main.golub',bad=0,working=false,prev=null,timer,last='',dirty=false,chosen=null
+let file='main.golub',bad=0,working=false,prev=null,timer,dirty=false,chosen=null
 function note(s){let e=$('#toast');e.textContent=s;e.hidden=false;clearTimeout(timer);timer=setTimeout(()=>e.hidden=true,2400)}
+let files={},entry=file,lesson=-1,handler=null,state=0,adding=false
+const stdin=$('#stdin'),arrows=$('#arrows')
+function snapshot(){files[file]=src.value;return {file,code:src.value,dirty,files:{...files},entry,lesson,input:stdin.value}}
 function persist(){
  try{
-  localStorage.setItem('kuolang.1',JSON.stringify({file,code:src.value,prev,dirty}))
+  localStorage.setItem('kuolang.1',JSON.stringify({...snapshot(),prev}))
   $('#saved').innerHTML=icon('check')+'Сохранено локально'
   $('#saved').title='Сохранено локально в этом браузере'
  }catch{$('#saved').textContent='Скачай копию файла'}
@@ -53,25 +56,44 @@ function status(s,k=''){$('#status').textContent=s;$('#status').className=k}
 function stop(){
  working=false;stopScene();$('#run').classList.remove('busy');$('#run span').textContent='Запустить'
 }
-function clearConsole(){stop();out.innerHTML='<span class="dim">Здесь появится вывод программы.</span>';$('#timing').textContent='';status('Готово к запуску','idle');bad=0;paint()}
-function run(user=true){
- if(working&&user){stop();status('Остановлено','idle');return}
- stop();out.replaceChildren();bad=0;paint()
- if(user&&matchMedia('(max-width:760px)').matches){
+function clearConsole(){resetKeys();stop();out.innerHTML='<span class="dim">Здесь появится вывод программы.</span>';$('#timing').textContent='';status('Готово к запуску','idle');bad=0;paint()}
+function resetKeys(){handler=null;arrows.hidden=true}
+function inputPanel(show){
+ $('#inputToggle').setAttribute('aria-expanded',String(show))
+ $('#inputPanel').hidden=!show
+}
+$('#inputToggle').onclick=()=>{inputPanel($('#inputPanel').hidden);if(!$('#inputPanel').hidden)stdin.focus()}
+stdin.oninput=()=>{dirty=true;persist()}
+function compileProject(){
+ snapshot()
+ return Kuolang.compile(files[entry],{files,entry})
+}
+function run(user=true,key=null){
+ if(working&&user&&!key){resetKeys();stop();status('Остановлено','idle');return}
+ stop();if(!key){resetKeys();out.replaceChildren();$('#feedback').textContent='';$('#nextLesson').hidden=true}
+ bad=0;paint()
+ if((user||handler||(!key&&file==='keys.golub'))&&matchMedia('(max-width:760px)').matches){
   src.blur();$('main').classList.add('executed');window.scrollTo(0,0)
  }
  const start=performance.now()
  try{
-  let res=Kuolang.run(src.value)
+  const compiled=key?handler:compileProject()
+  const res=Kuolang.execute(compiled,{input:stdin.value||!$('#inputPanel').hidden?stdin.value.split('\n'):[],...(key?{entryPoint:'наКлавишу',args:[key,state]}:{})})
+  if(compiled.functions.some(f=>f.name==='наКлавишу')){handler=compiled;state=res.value;arrows.hidden=false}
+  if(lesson>=0)grade(res,compiled)
   $('#timing').textContent=Math.max(.1,performance.now()-start).toFixed(1).replace('.',',')+' мс'
   $('#timing').title='Время работы интерпретатора без анимации'
   for(let s of res.output){
    let e=document.createElement('div');e.className='row';e.textContent=s||' ';out.append(e)
   }
-  if(!res.output.length)out.innerHTML='<span class="dim">Программа завершилась без вывода.</span>'
+  while(out.childElementCount>500)out.firstChild.remove()
+  if(!res.output.length&&!key)out.innerHTML='<span class="dim">Программа завершилась без вывода.</span>'
   working=true;status('Выполняется…');$('#run').classList.add('busy');$('#run span').textContent='Стоп'
-  animate(res.actions,()=>{stop();status('Выполнено')})
+  animate(res.actions,()=>{stop();status(handler?'Стрелки активны':'Выполнено')},!!key)
  }catch(e){
+  resetKeys()
+  if(e.file&&e.file!==file&&Object.hasOwn(files,e.file))switchFile(e.file)
+  if(e.message.includes('«Ввод»'))inputPanel(true)
   bad=e.line||1;paint();$('#timing').textContent='';status('Ошибка','error')
   let link=document.createElement('button');link.className='error'
   link.textContent='Строка '+bad+', столбец '+(e.col||1)
@@ -82,18 +104,18 @@ function run(user=true){
   }
   out.append(link,document.createTextNode(e.message));src.scrollTop=Math.max(0,(bad-3)*parseFloat(getComputedStyle(src).lineHeight))
  }
- out.scrollTop=0
+ out.scrollTop=key?out.scrollHeight:0
 }
 function change(){
  if(working)stop()
- dirty=true;bad=0;paint();persist()
+ resetKeys();dirty=true;bad=0;paint();persist();$('#feedback').textContent='';$('#nextLesson').hidden=true
  status('Код изменён','idle');$('#timing').textContent=''
 }
 src.oninput=change;src.onscroll=scrollCode
 document.addEventListener('selectionchange',()=>{if(document.activeElement===src)cursor()})
 function insert(s){
  src.focus()
- if(!document.execCommand('insertText',false,s)){src.setRangeText(s,src.selectionStart,src.selectionEnd,'end');change()}
+ if(!document.execCommand?.('insertText',false,s)){src.setRangeText(s,src.selectionStart,src.selectionEnd,'end');change()}
 }
 src.addEventListener('keydown',e=>{
  if(e.key==='Tab'&&!e.shiftKey){e.preventDefault();insert('    ')}
@@ -102,25 +124,42 @@ src.addEventListener('keydown',e=>{
   insert('\n'+line.match(/^\s*/)[0]+(line.trimEnd().endsWith('{')?'    ':''))
  }
 })
-for(let s of ['⇥','{','}','(',')','"','=','+','-','/','<','>']){
+for(let s of ['⇥','{','}','[',']',':',',','(',')','"','=','+','-','/','<','>']){
  const b=document.createElement('button');b.textContent=s;b.onpointerdown=e=>e.preventDefault();b.onclick=()=>insert(s==='⇥'?'    ':s);$('#keys').append(b)
 }
-function loadCode(name,code,execute=false,edited=false){
- prev={file,code:src.value,dirty}
+function showTabs(){
+ const tabs=$('#tabs');tabs.replaceChildren();tabs.hidden=Object.keys(files).length===1
+ for(const n of Object.keys(files)){
+  const b=menuBtn(tabs,(n===entry?'▶ ':'')+n,()=>switchFile(n))
+  b.classList.toggle('selected',n===file)
+ }
+}
+function switchFile(n){
+ files[file]=src.value;file=n;src.value=files[n];src.setSelectionRange(0,0);src.scrollTop=src.scrollLeft=0
+ bad=0;showTabs();paint();persist()
+}
+function loadCode(name,code,execute=false,edited=false,config={}){
+ prev=snapshot()
  file=name;src.value=code;dirty=edited;src.scrollTop=src.scrollLeft=0;src.setSelectionRange(0,0)
- persist();clearConsole()
+ files={...config.files,[file]:code};entry=config.entry||name;lesson=config.lesson??-1
+ stdin.value=config.input??'';inputPanel(!!stdin.value)
+ showTabs();showLesson();persist();clearConsole()
  if(execute)run(false)
  else animate([],()=>{})
 }
 function choose(...args){
- if(dirty&&src.value.trim()){
+ if(dirty){
   chosen=args;$('#confirm').showModal()
  }else loadCode(...args)
 }
 $('#replace').onclick=()=>{$('#confirm').close();loadCode(...chosen)}
 function menuBtn(el,txt,fn){let b=document.createElement('button');b.textContent=txt;b.onclick=fn;el.append(b);return b}
 for(let [title,n,code] of examples)menuBtn($('#samples'),title,()=>choose(n+'.golub',code,true))
-const restore=menuBtn($('#files'),'Предыдущая копия',()=>{if(prev)loadCode(prev.file,prev.code,false,prev.dirty)})
+const advanced={"flock": "класс Голубь {\n    курлык старт(имя) {\n        это.имя = имя\n        это.зёрна = 0\n    }\n    курлык клевать(n) {\n        это.зёрна = это.зёрна + n\n        верни это.имя + \" съел \" + это.зёрна\n    }\n}\nкурлык main() {\n    пусть стая = [Голубь(\"Гоша\"), Голубь(\"Филя\")]\n    пусть корм = {\"пшено\": 4, \"рис\": 3}\n    куоленг(стая[0].клевать(корм[\"рис\"]))\n    куоленг(стая[1].клевать(корм[\"пшено\"]))\n}", "input": "// Ввод — одна строка с твоим именем\nкурлык main() {\n    пусть имя = обрежь(ввод())\n    куоленг(\"Привет, \" + имя + \"!\")\n    куоленг(\"Зёрен найдено \" + случайно(1, 10))\n}", "drawing": "импорт \"graphics\"\nкурлык main() {\n    небо(\"ночь\")\n    пусть x = 15\n    повтори (12) {\n        очисти()\n        рамка(8, 8, 284, 164, \"#b5a4ff\")\n        круг(x, 36, 7, \"#ffec90\")\n        кадр(90)\n        x = x + 24\n    }\n    куоленг(\"Звезда пролетела!\")\n}", "keys": "курлык main() {\n    куоленг(\"Управляй стрелками!\")\n    верни 0\n}\nкурлык наКлавишу(код, счёт) {\n    если (код == \"ArrowLeft\") { шаг(-15) }\n    если (код == \"ArrowRight\") { шаг(15) }\n    если (код == \"ArrowUp\") {\n        взмах()\n        счёт = счёт + 1\n        куоленг(\"Прыжков \" + счёт)\n    }\n    если (код == \"ArrowDown\") { небо(\"ночь\") }\n    верни счёт\n}", "route": "импорт \"flight\"\nкурлык main() {\n    куоленг(маршрут(3, 4))\n}", "flight": "импорт \"math\"\nкурлык маршрут(x, y) {\n    верни \"До крыши \" + гипотенуза(x, y) + \" м\"\n}"}
+for(const [k,title] of Object.entries({input:'Ввод и случайные числа',flock:'Стая и классы',drawing:'Падающая звезда',keys:'Управление стрелками',route:'Модули и KORM'})){
+ menuBtn($('#samples'),title,()=>choose(k+'.golub',advanced[k],true,false,k==='route'?{files:{'flight.golub':advanced.flight}}:k==='input'?{input:'Гоша'}:{}))
+}
+const restore=menuBtn($('#files'),'Предыдущая копия',()=>{if(prev)loadCode(prev.file,prev.code,false,prev.dirty,prev)})
 function menus(except){
  for(let [id,box] of [['file','files'],['examples','samples']]){
   const btn=$('#'+id),m=$('#'+box)
@@ -143,15 +182,24 @@ async function copy(text){
 }
 $('#fresh').onclick=()=>choose('main.golub',blank)
 $('#save').onclick=save;$('#engine').onclick=()=>download('kuolang.js','kuolang.js')
-$('#open').onclick=()=>$('#pick').click()
+$('#open').onclick=()=>{adding=false;$('#pick').click()}
+$('#importfile').onclick=()=>{adding=true;$('#pick').click()}
 $('#pick').onchange=async e=>{
  let f=e.target.files[0];e.target.value='';if(!f)return
  try{
-  if(f.size>240000)throw Error()
+  if(f.size>1600000)throw Error()
   let s=(await f.text()).replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n')
+  if(f.name.endsWith('.gnezdo')){
+   const p=JSON.parse(s)
+   if(adding||!p.files||!validFile(p.entry)||!Object.hasOwn(p.files,p.entry)||Object.keys(p.files).length>60||
+    Object.entries(p.files).some(([n,v])=>!validFile(n)||typeof v!=='string'||v.length>60000))throw Error()
+   choose(p.entry,p.files[p.entry],false,false,{files:p.files,entry:p.entry});return
+  }
   if(s.length>60000||s.includes('\0'))throw Error()
-  choose(f.name.replace(/\.(golub|txt)$/i,'')+'.golub',s)
- }catch{note('Нужен текстовый файл до 60 000 символов.')}
+  const n=f.name.replace(/\.(golub|txt)$/i,'')+'.golub'
+  if(adding){addModule(n,s);return}
+  choose(validFile(n)?n:'main.golub',s)
+ }catch{note('Проверь формат .gnezdo или .golub и размер файла.')}
 }
 $('#copyCode').onclick=()=>copy(src.value)
 $('#run').onclick=()=>run();$('#clear').onclick=clearConsole
@@ -164,6 +212,9 @@ function zoom(){
 $('#expand').onclick=zoom
 document.onkeydown=e=>{
  if($('dialog[open]'))return
+ if(handler&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&e.key.startsWith('Arrow')&&!['TEXTAREA','INPUT'].includes(e.target.tagName)){
+  e.preventDefault();if(!e.repeat)run(false,e.key);return
+ }
  if(e.key==='Escape'){menus();if($('.big'))zoom()}
  if(e.ctrlKey||e.metaKey){
   if(e.key==='Enter'){e.preventDefault();run()}
@@ -181,6 +232,94 @@ const guide=[
  ['Файлы и лимиты','Черновик и одна предыдущая копия хранятся в этом браузере, если разрешено локальное хранилище. Через «Файл» можно скачать .golub (Ctrl + S), открыть его на другом устройстве или забрать сам интерпретатор. Лимит одного запуска — 50 000 шагов, 500 строк вывода, 100 команд сцены и 64 уровня вызовов.'],
  ['Запуск через Node.js','Скачай интерпретатор kuolang.js и программу main.golub в одну папку. Команда ниже покажет вывод и очередь действий без графики.',"node -e \"const k=require('./kuolang.js'); console.log(k.run(require('fs').readFileSync('main.golub','utf8')))\""]
 ]
+for(const b of arrows.children)b.onclick=()=>{if(handler)run(false,b.dataset.key)}
+function validFile(n){return typeof n==='string'&&n.endsWith('.golub')&&Kuolang.moduleName.test(n.slice(0,-6))}
+function addModule(n,code){
+ if(!validFile(n)||Object.hasOwn(files,n)||Object.keys(files).length>=60){
+  note('Имя занято, недопустимо или в проекте уже 60 файлов.');return false
+ }
+ files[n]=code;dirty=true;switchFile(n);clearConsole();return true
+}
+$('#addfile').onclick=()=>{$('#modErr').textContent='';$('#modName').value='';$('#newModule').showModal()}
+$('#newModule form').onsubmit=e=>{
+ e.preventDefault()
+ const n=$('#modName').value.trim()
+ if(addModule(n+'.golub','// В основном файле добавь импорт "' +n+'"\nкурлык пример(x) {\n    верни x * 2\n}\n'))$('#newModule').close()
+ else $('#modErr').textContent='Выбери свободное имя из букв и цифр, начни с буквы.'
+}
+function blobSave(name,data){
+ const url=URL.createObjectURL(new Blob([data],{type:'application/octet-stream'}))
+ download(name,url);setTimeout(()=>URL.revokeObjectURL(url),10000)
+}
+$('#project').onclick=()=>{
+ snapshot()
+ const data=JSON.stringify({format:1,entry,files},null,2)
+ if(new Blob([data]).size>1600000){note('Проект слишком велик для импорта. Скачай модули отдельно.');return}
+ blobSave(entry.slice(0,-6)+'.gnezdo',data)
+}
+$('#build').onclick=()=>{
+ try{blobSave(entry.slice(0,-6)+'.klub',Kuolang.encode(compileProject()));note('КЛЮВ · байт-код собран')}
+ catch(e){note(e.file+' · '+e.line+' · '+e.message)}
+}
+function picker(title,text){
+ $('#pickTitle').textContent=title
+ const box=$('#choices');box.replaceChildren()
+ const p=document.createElement('p');p.textContent=text;box.append(p)
+ $('#picker').showModal();return box
+}
+$('#korm').onclick=()=>{
+ const box=picker('KORM · пакеты','Все три пакета доступны через импорт. Добавь локальную копию в проект, чтобы изменить её код.')
+ for(const [n,s] of Object.entries(Kuolang.packages)){
+  const installed=Object.hasOwn(files,n+'.golub')
+  menuBtn(box,(installed?'Открыть ':'Добавить ')+n+'  ·  '+({math:'Гипотенуза и квадрат',text:'Слова и регистр',graphics:'Точка и рамка'})[n],()=>{
+   $('#picker').close();if(installed)switchFile(n+'.golub');else addModule(n+'.golub',s)
+  })
+ }
+}
+const lessons=[
+ ['Первый курлык','Измени текст. В консоли должно появиться ровно «Привет!» без кавычек.','куоленг("Курлык!")',r=>r.output.join('\n')==='Привет!'],
+ ['Стая','Исправь число в цикле. Голубь должен взмахнуть три раза.','повтори (1) {\n        взмах()\n    }',r=>r.actions.filter(a=>a[0]==='взмах').length===3],
+ ['Кормушка','Выведи последний элемент массива. Первый индекс равен нулю.','пусть корм = [3, 7, 12]\n    куоленг(корм[0])',r=>r.output.join('')==='12'],
+ ['Строка на входе','Выведи имя в верхнем регистре. Оберни имя в заглавные(). Проверь ещё одно имя.','пусть имя = ввод()\n    куоленг(имя)',(r,p)=>['Гоша','Филя'].every(x=>Kuolang.execute(p,{input:[x]}).output.join('')===x.toUpperCase()),'Гоша'],
+ ['Рисование','Перемести круг в центр сцены 300 × 180. Радиус и цвет оставь как есть.','круг(40, 50, 12, "#ffbb55")',r=>r.actions.some(a=>a.join('|')==='круг|150|90|12|#ffbb55')],
+ ['Доставка','Удвой расстояние внутри функции. Программа проверит её на разных числах.','куоленг(тудаОбратно(6))',(r,p)=>[3,6,17].every(x=>Kuolang.execute(p,{entryPoint:'тудаОбратно',args:[x]}).value===2*x),'','курлык тудаОбратно(x) {\n    верни x\n}\n\n']
+]
+let solved=[]
+try{const v=JSON.parse(localStorage.getItem('kuolang.solved'));if(Array.isArray(v))solved=v.filter(n=>lessons[n])}catch{}
+function beginLesson(n){
+ const l=lessons[n]
+ choose('lesson'+(n+1)+'.golub',(l[5]||'')+'курлык main() {\n    '+l[2]+'\n}',false,false,{lesson:n,input:l[4]})
+}
+function showLesson(){
+ $('#quest').hidden=!lessons[lesson];$('#feedback').textContent='';$('#nextLesson').hidden=true
+ if(lessons[lesson]){
+  $('#qname').textContent=(lesson+1)+' / '+lessons.length+' · '+lessons[lesson][0]
+  $('#qtext').textContent=lessons[lesson][1]
+ }
+}
+function grade(result,program){
+ let passed=false
+ try{passed=lessons[lesson][3](result,program)}catch{}
+ $('#feedback').textContent=passed?'✓ Получилось!':'Пока не совпало. Попробуй ещё раз.'
+ $('#nextLesson').hidden=!passed||lesson===lessons.length-1
+ if(passed&&!solved.includes(lesson)){
+  solved.push(lesson);try{localStorage.setItem('kuolang.solved',JSON.stringify(solved))}catch{}
+ }
+}
+$('#learn').onclick=()=>{
+ const box=picker('Школа полёта · '+solved.length+' / '+lessons.length,'Выбери задание, поправь программу и нажми «Запустить». Прогресс сохраняется в этом браузере.')
+ lessons.forEach(([title],n)=>menuBtn(box,(solved.includes(n)?'✓ ':n+1+'. ')+title,()=>{$('#picker').close();beginLesson(n)}))
+}
+$('#nextLesson').onclick=()=>{if(lesson>=0&&lesson<lessons.length-1)beginLesson(lesson+1)}
+$('#leave').onclick=()=>{lesson=-1;showLesson();persist()}
+guide.splice(1,0,
+ ['Ввод и случайность','Открой «Ввод» в консоли. Каждый ввод() читает строку. Функция случайно(a,b) выбирает целое от a до b включительно.','куоленг("Привет, " + ввод())\nкуоленг(случайно(1, 6))'],
+ ['Массивы и словари','Индексы начинаются с нуля. Команды добавь и удали изменяют коллекцию. Есть также ключи(словарь), есть(коллекция, ключ), тип(x).','пусть а = [1, 2]\nдобавь(а, 3)\nпусть книга = {"Гоша": а[2]}\nкнига["Гоша"] = 5\nкуоленг(книга.Гоша)'],
+ ['Математика и текст','Математика — корень, степень, модуль, синус, косинус, минимум, максимум, вниз и вверх. Строки — заглавные, строчные, раздели, соедини, срез, замени и обрежь.','куоленг(степень(3, 2))\nкуоленг(соедини(["Кур", "лык"], ""))'],
+ ['Классы','Метод старт запускается при создании объекта. Внутри методов используй это для полей и вызовов. См. пример «Стая и классы».',advanced.flock],
+ ['Сцена и клавиши','Координаты от (0, 0) до (300, 180). Цвет в формате #RRGGBB. Доступны круг(x,y,r,цвет), прямоугольник(x,y,w,h,цвет), линия(x1,y1,x2,y2,цвет), очисти() и кадр(мс). На узких экранах сцена масштабируется. Функция наКлавишу получает название клавиши и результат прошлого вызова, в первый раз — результат main. Нажимай кнопки сцены или стрелки вне редактора.',advanced.keys],
+ ['Проекты и KORM','Файл → Добавить модуль создаёт вкладку. Импортируй его по имени. Запуск всегда начинается в файле со значком ▶. Пакеты math, text и graphics встроены. Локальные модули с таким же именем имеют приоритет. Скачай проект .gnezdo для переноса всех исходников. КЛЮВ собирает файл .klub для консольной утилиты.','импорт "math"\nкурлык main() {\n    куоленг(гипотенуза(3, 4))\n}']
+)
 for(let [title,desc,code] of guide){
  const h=document.createElement('h2'),p=document.createElement('p')
  h.textContent=title;p.textContent=desc;$('#manual').append(h,p)
@@ -188,6 +327,9 @@ for(let [title,desc,code] of guide){
 }
 let initial
 try{initial=JSON.parse(localStorage.getItem('kuolang.1'))}catch{}
-if(initial&&typeof initial.code==='string'){file=initial.file;src.value=initial.code;prev=initial.prev;dirty=!!initial.dirty}
+if(initial&&typeof initial.code==='string'){
+ file=validFile(initial.file)?initial.file:'main.golub';src.value=initial.code;prev=initial.prev;dirty=!!initial.dirty
+ files=initial.files||{};entry=initial.entry||file;lesson=initial.lesson??-1;stdin.value=initial.input||'';inputPanel(!!stdin.value)
+}
 else src.value=intro
-src.setSelectionRange(0,0);persist();resizeScene();run(false)
+src.setSelectionRange(0,0);persist();showTabs();showLesson();resizeScene();run(false)

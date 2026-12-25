@@ -1,0 +1,12 @@
+{
+ "name":"Kuolang","scopeName":"source.kuolang",
+ "patterns":[
+  {"name":"comment.line.double-slash.kuolang","match":"//.*$"},
+  {"name":"string.quoted.double.kuolang","begin":"\"","end":"\"","patterns":[{"name":"constant.character.escape","match":"\\\\."}]},
+  {"name":"string.quoted.single.kuolang","begin":"'","end":"'","patterns":[{"name":"constant.character.escape","match":"\\\\."}]},
+  {"name":"keyword.control.kuolang","match":"(?<![\\p{L}\\p{N}_])(курлык|пусть|если|иначе|пока|повтори|верни|не|и|или|импорт|класс|это)(?![\\p{L}\\p{N}_])"},
+  {"name":"constant.language.kuolang","match":"(?<![\\p{L}\\p{N}_])(истина|ложь)(?![\\p{L}\\p{N}_])"},
+  {"name":"entity.name.function.kuolang","match":"[\\p{L}_][\\p{L}\\p{N}_]*(?=\\s*\\()"},
+  {"name":"constant.numeric.kuolang","match":"\\d+(\\.\\d+)?"}
+ ]
+}

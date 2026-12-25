@@ -106,6 +106,15 @@ function background(){
   r(x,floor+8+j*6,20,5,'#513b64');r(x+2,floor+9+j*6,8,1,'#704968')
  }
 }
+const ink=document.createElement('canvas'),pen=ink.getContext('2d')
+ink.width=300;ink.height=180
+function sketch([op,x,y,u,v,c]){
+ if(op==='очисти'){pen.clearRect(0,0,300,180);return}
+ pen.fillStyle=c||v;pen.strokeStyle=c||v;pen.lineWidth=2
+ if(op==='прямоугольник')pen.fillRect(x,y,u,v)
+ else if(op==='круг'){pen.beginPath();pen.arc(x,y,u,0,Math.PI*2);pen.fill()}
+ else{pen.beginPath();pen.moveTo(x,y);pen.lineTo(u,v);pen.stroke()}
+}
 function draw(){
  let W=canvas.width,H=canvas.height
  ctx.drawImage(bg,0,0)
@@ -114,22 +123,26 @@ function draw(){
  ctx.save();ctx.translate(x,y-Math.round(lift)+1);ctx.scale(2*direction,2)
  function sprite(rows,u,v){rows.forEach((row,j)=>[...row].forEach((p,i)=>{if(p!==' '){ctx.fillStyle=palette[p];ctx.fillRect(i+u,j+v,1,1)}}))}
  sprite(body,-12,-28);if(flap)sprite(wing,-14,-24)
- ctx.restore()
+ ctx.restore();ctx.drawImage(ink,0,0,W,H)
 }
 function resizeScene(){
  let w=Math.max(96,Math.round(132*canvas.clientWidth/(canvas.clientHeight||1)))
  canvas.width=Math.min(700,w);canvas.height=132;background();draw()
 }
 new ResizeObserver(resizeScene).observe(canvas)
-let frame
-function animate(actions,finish){
- cancelAnimationFrame(frame)
- sky='закат';offset=0;direction=1;flap=false;lift=0;background();draw()
+let frame,delay
+function animate(actions,finish,resume=false){
+ stopScene()
+ if(!resume){
+ sketch(['очисти'])
+ sky='закат';offset=0;direction=1;flap=false;lift=0;background();draw() }
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
  let i=0
  function next(){
   if(i===actions.length){finish();return}
-  const [cmd,v]=actions[i++]
+  const action=actions[i++],[cmd,v]=action
+  if(cmd==='кадр'){delay=setTimeout(next,reduced?0:v);return}
+  if(['линия','круг','прямоугольник','очисти'].includes(cmd)){sketch(action);draw();next();return}
   if(cmd==='небо'){sky=v;background();draw();next();return}
   const start=performance.now(),from=offset,to=Math.max(-1,Math.min(1,offset+(v||0)/100))
   if(cmd==='шаг'&&v)direction=Math.sign(v)
@@ -143,4 +156,4 @@ function animate(actions,finish){
  }
  next()
 }
-function stopScene(){cancelAnimationFrame(frame);flap=false;lift=0;draw()}
+function stopScene(){clearTimeout(delay);cancelAnimationFrame(frame);flap=false;lift=0;draw()}
